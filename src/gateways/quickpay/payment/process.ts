@@ -16,6 +16,8 @@ import {
   registerDonationViaQuickpay,
   registerMembershipViaQuickpay,
   setDonationQuickpayId,
+  getFundraiserSeqById,
+  logError,
 } from "src";
 
 export async function processQuickpayDonation(
@@ -142,6 +144,15 @@ async function generateRedirectUrl(
   charge: Charge | null,
   isMembership: boolean,
 ): Promise<string> {
+  if (donation.fundraiser_id) {
+    const fundraiserSeq = await dbExecuteInTransaction(async (db) => await getFundraiserSeqById(db, donation.fundraiser_id));
+    if (!fundraiserSeq) {
+      logError(`Fundraiser ${donation.fundraiser_id} not found`);
+      throw new Error(`Fundraiser ${donation.fundraiser_id} not found`);
+    }
+    return await quickpayOneTimeUrl(donation, `${process.env.HOMEPAGE_URL}/api/fundraiser/redirect?fundraiserId=${fundraiserSeq}&secret=${process.env.REVALIDATE_TOKEN}`);
+  }
+
   const successUrl = isMembership
     ? process.env.SUCCESS_URL_MEMBERSHIP_ONLY
     : process.env.SUCCESS_URL;
